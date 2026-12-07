@@ -4,23 +4,51 @@ Phase 1 connects mini-SWE-agent to GIAC and a PostgreSQL sample data source. The
 
 ## Run locally on Linux
 
-Install Podman, Python 3.10 or later with `venv`, and `curl`. Run the commands from the repository root.
+### 1. Connect to the VM
 
-1. [Start PostgreSQL and load the sample data](postgres/postgres_commands.md).
-2. Start the REST API.
+In OCI, create an Oracle Linux 9 VM with your SSH public key and outbound internet access. From your machine, connect over SSH.
 
-   ```bash
-   python3 -m venv .venv-api
-   .venv-api/bin/python -m pip install -r data-api/requirements.txt
-   .venv-api/bin/python -m uvicorn app:app --app-dir data-api --host 127.0.0.1 --port 18080
-   ```
+```bash
+ssh -i ~/.ssh/id_ed25519 opc@VM_IP
+```
 
-3. In a second terminal, check that the API returns two invoices for Acme.
+Replace the key path and `VM_IP` with your own values. The test services listen on the VM's loopback interface. SSH is the only inbound port needed.
 
-   ```bash
-   curl -fsS 'http://127.0.0.1:18080/invoices?company_id=42'
-   ```
+### 2. Install dependencies and clone the repo
 
-The database, REST endpoints, and direct tool calls have been tested locally. Agent tool integration, the GIAC connection, and per-user access are in progress.
+```bash
+sudo dnf install -y git podman python3.11 python3.11-pip zstd /usr/bin/curl
+git clone https://github.com/adinan-tech/eadp-pilot.git
+cd eadp-pilot
+```
 
-See the [agent setup](agent/README.md) and the [EADP flow](SPEC.md).
+When Git asks for credentials, use your GitHub username and a token with read access to the private repo. [Oracle Linux Python setup](https://docs.oracle.com/en/operating-systems/oracle-linux/9/python/python-InstallingPython.html)
+
+### 3. Set up PostgreSQL
+
+Follow [the PostgreSQL commands](postgres/postgres_commands.md) to create the pod, load the sample data, and verify that Acme and Globex each have two invoices.
+
+### 4. Start and test the REST API
+
+From the repository root, run:
+
+```bash
+python3.11 -m venv .venv-api
+.venv-api/bin/python -m pip install -r data-api/requirements.txt
+.venv-api/bin/python -m uvicorn app:app --app-dir data-api --host 127.0.0.1 --port 18080
+```
+
+Keep that terminal open. Open a second SSH session to the same VM and run:
+
+```bash
+cd ~/eadp-pilot
+curl -fsS 'http://127.0.0.1:18080/invoices?company_id=42'
+```
+
+Expect invoice IDs `903` and `904`.
+
+### 5. Install Ollama and test the agent and tools
+
+In the second session, follow [the agent setup](agent/README.md). It covers installing Ollama, running one prompt through mini-SWE-agent, and testing all four REST tools directly.
+
+These steps run without GIAC. Agent tool dispatch, GIAC integration, and per-user access are pending. See the [EADP flow](SPEC.md).

@@ -8,7 +8,7 @@ Run these commands from the repository root on Linux.
 pg_dir="$HOME/.local/share/eadp-pilot/postgres"
 mkdir -p "$pg_dir"
 if [ ! -s "$pg_dir/password" ]; then
-  (umask 077; python3 -c 'import secrets; print(secrets.token_hex(24))' > "$pg_dir/password")
+  (umask 077; python3.11 -c 'import secrets; print(secrets.token_hex(24))' > "$pg_dir/password")
 fi
 
 podman secret exists eadp-pg17-password ||

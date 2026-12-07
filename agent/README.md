@@ -1,12 +1,25 @@
 # Agent setup
 
-Run these commands from the repository root on Linux. Install Git, Python 3.10 or later with `venv`, and Ollama. Start Ollama with `ollama serve` if it is not already running.
+Run these commands from the repository root after installing the [Linux dependencies](../README.md#2-install-dependencies-and-clone-the-repo).
+
+## Install and start Ollama
+
+```bash
+ollama_installer=$(mktemp)
+curl -fsSL https://ollama.com/install.sh -o "$ollama_installer" &&
+  sh "$ollama_installer"
+rm -f -- "$ollama_installer"
+sudo systemctl enable --now ollama
+curl -fsS http://127.0.0.1:11434/api/tags
+ollama pull qwen2.5:1.5b-instruct
+```
+
+[Ollama Linux installation guide](https://docs.ollama.com/linux)
 
 ## Run mini-SWE-agent with Ollama
 
 ```bash
-ollama pull qwen2.5:1.5b-instruct
-python3 -m venv .venv-agent
+python3.11 -m venv .venv-agent
 .venv-agent/bin/python -m pip install requests \
   'git+https://github.com/SWE-agent/mini-swe-agent.git@04d809ceab9df28f9adaed044884180159172930'
 .venv-agent/bin/mini -c mini_textbased.yaml \
@@ -15,20 +28,21 @@ python3 -m venv .venv-agent
   -m ollama_chat/qwen2.5:1.5b-instruct
 ```
 
-Ask the agent to run `printf 'EADP_AGENT_OK\\n'` and check its proposed command before approving. The expected output is `EADP_AGENT_OK`.
+When prompted, enter `Run printf 'EADP_AGENT_OK\n' and tell me what it prints.` Check the proposed command before approving it. Expect `EADP_AGENT_OK`, then exit the agent with Ctrl+C.
 
 ## Test the REST tools directly
 
-Start the [pilot API](../README.md#run-locally-on-linux), then run:
+Keep the [pilot API](../README.md#4-start-and-test-the-rest-api) running. Run:
 
 ```bash
 PYTHONPATH=agent .venv-agent/bin/python - <<'PY'
 from data_api_tools import execute_tool
 
-print(execute_tool("list_companies", {}))
-print(execute_tool("get_company", {"company_id": 42}))
-print(execute_tool("list_invoices", {"company_id": 42}))
-print(execute_tool("get_invoice", {"invoice_id": 903}))
+assert [row["id"] for row in execute_tool("list_companies", {})] == [42, 43]
+assert execute_tool("get_company", {"company_id": 42})["name"] == "Acme"
+assert [row["id"] for row in execute_tool("list_invoices", {"company_id": 42})] == [903, 904]
+assert execute_tool("get_invoice", {"invoice_id": 903})["company_id"] == 42
+print("All four REST tools passed.")
 PY
 ```
 
