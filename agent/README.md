@@ -11,7 +11,7 @@ curl -fsSL https://ollama.com/install.sh -o "$ollama_installer" &&
 rm -f -- "$ollama_installer"
 sudo systemctl enable --now ollama
 curl -fsS http://127.0.0.1:11434/api/tags
-ollama pull qwen2.5:1.5b-instruct
+ollama pull qwen3:4b-instruct
 ```
 
 [Ollama Linux installation guide](https://docs.ollama.com/linux)
@@ -23,9 +23,10 @@ python3.11 -m venv .venv-agent
 .venv-agent/bin/python -m pip install requests \
   'git+https://github.com/SWE-agent/mini-swe-agent.git@04d809ceab9df28f9adaed044884180159172930'
 .venv-agent/bin/mini -c mini_textbased.yaml \
+  --model-class litellm_textbased \
   -c model.cost_tracking=ignore_errors \
   -c model.model_kwargs.api_base=http://127.0.0.1:11434 \
-  -m ollama_chat/qwen2.5:1.5b-instruct
+  -m ollama_chat/qwen3:4b-instruct
 ```
 
 When prompted, enter `Run printf 'EADP_AGENT_OK\n' and tell me what it prints.` Check the proposed command before approving it. Expect `EADP_AGENT_OK`, then exit the agent with Ctrl+C.
