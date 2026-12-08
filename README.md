@@ -49,6 +49,6 @@ Expect invoice IDs `903` and `904`.
 
 ### 5. Install Ollama and test the agent and tools
 
-In the second session, follow [the agent setup](agent/README.md). It covers installing Ollama, running one prompt through mini-SWE-agent, and testing all four REST tools directly.
+In the second session, follow [the agent setup](agent/README.md). The [invoice test](agent/README.md#ask-about-an-invoice) was run on an OCI VM and returned the status of invoice 903 from PostgreSQL.
 
-These steps run without GIAC. Agent tool dispatch, GIAC integration, and per-user access are pending. See the [EADP flow](SPEC.md).
+The test uses Ollama and runs tool calls through Bash with manual approval. Native tool dispatch, GIAC integration, and per-user access are pending. See the [EADP flow](SPEC.md).
