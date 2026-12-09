@@ -1,24 +1,13 @@
-# Agent setup
+# Interactive mini-SWE-agent demo
 
-Run these commands from the repository root after installing the [Linux dependencies](../README.md#2-install-dependencies-and-clone-the-repo).
+This optional terminal demo starts after step 6 of the [main README](../README.md#run-locally-on-linux). Reuse PostgreSQL, Ollama, the downloaded model, and `.venv-api` from that setup. Run the commands below from the repository root.
 
-## Install and start Ollama
+## 1. Install and test mini-SWE-agent
 
-```bash
-ollama_installer=$(mktemp)
-curl -fsSL https://ollama.com/install.sh -o "$ollama_installer" &&
-  sh "$ollama_installer"
-rm -f -- "$ollama_installer"
-sudo systemctl enable --now ollama
-curl -fsS http://127.0.0.1:11434/api/tags
-ollama pull qwen3:4b-instruct
-```
-
-[Ollama Linux installation guide](https://docs.ollama.com/linux)
-
-## Run mini-SWE-agent with Ollama
+Use the second SSH session from the HTTP pilot. If you open a new session, the first command takes you back to the repo.
 
 ```bash
+cd ~/eadp-pilot
 python3.11 -m venv .venv-agent
 .venv-agent/bin/python -m pip install requests \
   'git+https://github.com/SWE-agent/mini-swe-agent.git@04d809ceab9df28f9adaed044884180159172930'
@@ -31,24 +20,24 @@ python3.11 -m venv .venv-agent
 
 When prompted, enter `Run printf 'EADP_AGENT_OK\n' and tell me what it prints.` Check the proposed command before approving it. Expect `EADP_AGENT_OK`, then exit the agent with Ctrl+C.
 
-## Start the data API for the interactive demo
+## 2. Start the data API for the interactive demo
 
-Run the interactive demo with the sample PostgreSQL database running. If the authenticated API is already running on port 18080, stop it first. From the repository root, run:
+Go back to the first SSH session, where the authenticated API is running. Stop it with Ctrl+C, then run:
 
 ```bash
-python3.11 -m venv .venv-api
-.venv-api/bin/python -m pip install -r data-api/requirements.txt
+cd ~/eadp-pilot
 env -u EADP_AUTH_KEY_FILE .venv-api/bin/python -m uvicorn app:app \
   --app-dir data-api --host 127.0.0.1 --port 18080
 ```
 
-This loopback instance serves the sample data for the CLI demo. Open another terminal to continue.
+Keep this API running while you try the interactive demo.
 
-## Ask about an invoice
+## 3. Ask about an invoice
 
-Keep the [pilot API](#start-the-data-api-for-the-interactive-demo) running. Exit the previous agent session and run this block from the repository root.
+Return to the second SSH session and run:
 
 ```bash
+cd ~/eadp-pilot
 export PYTHONPATH="$PWD/agent"
 
 tool_catalog=$(.venv-agent/bin/python -c \
@@ -82,9 +71,9 @@ At `What do you want to do?`, enter:
 2. The agent submits its answer with a `printf` command. Check and approve the proposed command. The VM test produced `Statusul facturii 903 este on_hold.`
 3. At `Agent wants to finish`, press Enter to exit. If a format error appears before submission, let the agent retry.
 
-## Test the REST tools directly
+## 4. Test the REST tools directly
 
-Keep the [pilot API](#start-the-data-api-for-the-interactive-demo) running. Run:
+After exiting the agent, run in the same terminal:
 
 ```bash
 PYTHONPATH=agent .venv-agent/bin/python - <<'PY'
@@ -100,6 +89,4 @@ PY
 
 [`data_api_tools.py`](data_api_tools.py) provides the tool names, descriptions, argument schemas, and REST calls. The default API URL is `http://127.0.0.1:18080`. Set `EADP_DATA_API_URL` before running the tools to use another address.
 
-## Ask over HTTP
-
-Follow the [VM setup in the main README](../README.md#run-locally-on-linux) for the signed-token HTTP pilot.
+To return to the authenticated HTTP pilot, stop the demo API with Ctrl+C in the first terminal. Then run [Start the authenticated API](../README.md#start-the-authenticated-api) and [repeat the two-user test](../README.md#6-send-the-same-question-as-both-users).

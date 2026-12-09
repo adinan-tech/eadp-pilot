@@ -4,6 +4,8 @@ Phase 1 connects mini-SWE-agent to GIAC and a PostgreSQL sample data source. The
 
 ## Run locally on Linux
 
+Follow steps 1–6 in order to set up the authenticated HTTP pilot and test both users. The interactive mini-SWE-agent demo is optional.
+
 ### 1. Connect to the VM
 
 In OCI, create an Oracle Linux 9 VM with your SSH public key and outbound internet access. From your machine, connect over SSH.
@@ -18,6 +20,7 @@ Replace the key path and `VM_IP` with your own values. The test services listen 
 
 ```bash
 sudo dnf install -y git podman python3.11 python3.11-pip zstd /usr/bin/curl
+cd ~
 git clone https://github.com/adinan-tech/eadp-pilot.git
 cd eadp-pilot
 ```
@@ -26,15 +29,25 @@ When Git asks for credentials, use your GitHub username and a token with read ac
 
 ### 3. Create and seed PostgreSQL
 
-Follow [the PostgreSQL commands](postgres/postgres_commands.md) to create the pod, load the sample invoices, and create two access records. `user_acme` can read Acme invoices and `user_globex` can read Globex invoices.
+Run [Create the pod once](postgres/postgres_commands.md#create-the-pod-once) and [Load and check the sample data](postgres/postgres_commands.md#load-and-check-the-sample-data). Continue here with step 4. The seed data gives `user_acme` access to Acme invoices and `user_globex` access to Globex invoices.
 
 ### 4. Install Ollama and download the model
 
-Run [the Ollama install commands](agent/README.md#install-and-start-ollama) on the same VM.
+```bash
+ollama_installer=$(mktemp)
+curl -fsSL https://ollama.com/install.sh -o "$ollama_installer" &&
+  sh "$ollama_installer"
+rm -f -- "$ollama_installer"
+sudo systemctl enable --now ollama
+curl -fsS http://127.0.0.1:11434/api/tags
+ollama pull qwen3:4b-instruct
+```
+
+[Ollama Linux installation guide](https://docs.ollama.com/linux)
 
 ### 5. Start the API with pilot authentication
 
-From the repository root, run:
+In the first SSH session, prepare the API environment and signing key once:
 
 ```bash
 python3.11 -m venv .venv-api
@@ -45,7 +58,15 @@ export EADP_AUTH_KEY_FILE="$HOME/.local/share/eadp-pilot/ask-signing-key"
 if [ ! -s "$EADP_AUTH_KEY_FILE" ]; then
   (umask 077; python3.11 -c 'import secrets; print(secrets.token_hex(32))' > "$EADP_AUTH_KEY_FILE")
 fi
+```
 
+#### Start the authenticated API
+
+Run this block whenever you need to start the HTTP pilot again. Keep this terminal open while the API runs.
+
+```bash
+cd ~/eadp-pilot
+export EADP_AUTH_KEY_FILE="$HOME/.local/share/eadp-pilot/ask-signing-key"
 .venv-api/bin/python -m uvicorn app:app --app-dir data-api --host 127.0.0.1 --port 18080
 ```
 
@@ -71,4 +92,4 @@ unset token
 - `user_acme` gets **HTTP 200** and `Invoice ACME-903 has status on_hold.`
 - `user_globex` gets **HTTP 404**. The API uses the same response for invoices outside the user's scope and for missing invoices.
 
-The HTTP pilot uses Ollama to choose the invoice lookup. The API reads within the user's company scope and formats the result. For the separate interactive mini-SWE-agent demo, see the [agent guide](agent/README.md).
+The HTTP pilot uses Ollama to choose the invoice lookup. The API reads within the user's company scope and formats the result. For an optional terminal demo after step 6, see the [interactive agent guide](agent/README.md).
