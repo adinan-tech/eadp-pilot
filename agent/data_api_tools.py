@@ -25,8 +25,8 @@ def get_company(company_id: int) -> dict[str, Any]:
     return _get(f"/companies/{company_id}")
 
 
-def list_invoices(company_id: int) -> list[dict[str, Any]]:
-    return _get("/invoices", params={"company_id": company_id})
+def list_invoices(company_id: int, *, token: str | None = None) -> list[dict[str, Any]]:
+    return _get("/invoices", params={"company_id": company_id}, token=token)
 
 
 def get_invoice(invoice_id: int, *, token: str | None = None) -> dict[str, Any]:

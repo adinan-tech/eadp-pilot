@@ -19,6 +19,7 @@ bearer = HTTPBearer(auto_error=False)
 class VerifiedCaller:
     subject: str
     token: str = field(repr=False)
+    workspace_company_id: int | None = None
 
 
 def signing_key(path: str) -> bytes:
@@ -53,8 +54,11 @@ def authenticate(
                 audience=AUDIENCE,
                 options={"require": ["iss", "aud", "sub", "exp"]},
             )
+            company_id = claims.get("workspace_company_id")
+            if company_id is not None and (type(company_id) is not int or company_id < 1):
+                raise jwt.InvalidTokenError("Invalid workspace company ID")
             if claims["sub"].strip():
-                return VerifiedCaller(claims["sub"], credentials.credentials)
+                return VerifiedCaller(claims["sub"], credentials.credentials, company_id)
         except (jwt.InvalidTokenError, TypeError):
             pass
 
@@ -74,10 +78,16 @@ PilotIdentity = Annotated[str | None, Depends(require_identity)]
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Issue a short-lived token for a pilot user")
     parser.add_argument("subject", choices=["user_acme", "user_globex"])
+    parser.add_argument("--company-id", type=int, help="Company ID from the selected supplier workspace")
     args = parser.parse_args()
+    if args.company_id is not None and args.company_id < 1:
+        parser.error("--company-id must be positive")
     now = datetime.now(timezone.utc)
+    claims = {"iss": ISSUER, "aud": AUDIENCE, "sub": args.subject, "iat": now, "exp": now + timedelta(hours=1)}
+    if args.company_id is not None:
+        claims["workspace_company_id"] = args.company_id
     print(jwt.encode(
-        {"iss": ISSUER, "aud": AUDIENCE, "sub": args.subject, "iat": now, "exp": now + timedelta(hours=1)},
+        claims,
         signing_key(os.environ["EADP_AUTH_KEY_FILE"]),
         algorithm="HS256",
     ))

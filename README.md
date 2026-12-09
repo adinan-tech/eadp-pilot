@@ -86,7 +86,7 @@ Keep both services running. The agent accepts `POST /ask` on port 18081 and call
 
 ### 7. Send the same question as both users
 
-In a third SSH session to the same VM, run:
+In a third SSH session to the same VM, simulate a request from the Acme supplier page. The JSON body carries `company_id: 42`. The pilot token includes the same company ID as a signed workspace claim.
 
 ```bash
 cd ~/eadp-pilot
@@ -94,11 +94,11 @@ export EADP_AUTH_KEY_FILE="$HOME/.local/share/eadp-pilot/ask-signing-key"
 
 for pilot_user in user_acme user_globex; do
   printf '\n%s\n' "$pilot_user"
-  token=$(.venv-api/bin/python -m pilot_auth "$pilot_user") || break
+  token=$(.venv-api/bin/python -m pilot_auth "$pilot_user" --company-id 42) || break
   printf 'Authorization: Bearer %s\n' "$token" |
     curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:18081/ask \
       -H @- -H 'Content-Type: application/json' \
-      --data '{"question":"What is the status of invoice 903?","label":"invoice_status_lookup"}'
+      --data '{"question":"What is the status of invoice 903?","label":"invoice_status_lookup","company_id":42}'
 done
 unset token
 ```
@@ -106,4 +106,8 @@ unset token
 - `user_acme` gets **HTTP 200**, `status: "on_hold"`, and an answer from Ollama.
 - `user_globex` gets **HTTP 404**. The API uses the same response for invoices outside the user's scope and for missing invoices.
 
-The agent asks Ollama to choose a tool, calls the invoice API with the user's token, and sends the approved invoice status back to Ollama for a final answer. For the optional terminal demo, see the [interactive agent guide](agent/README.md).
+The agent verifies that the request matches the signed workspace before calling Ollama. It then uses the existing `GET /invoices?company_id=42` endpoint with the user's token. The API applies its existing access rules. The agent gives Ollama the matching invoice status for the final answer.
+
+On a generic page, the app asks the user to select a supplier and establishes that workspace before it sends the request again. In the pilot, an absent workspace returns **HTTP 422** and a company that differs from the signed workspace returns **HTTP 403**. Both cases stop before model or data calls. The signed claim is how the pilot simulates trusted app context. The source API still decides whether the user can read that company's invoices.
+
+For the optional terminal demo, see the [interactive agent guide](agent/README.md).
