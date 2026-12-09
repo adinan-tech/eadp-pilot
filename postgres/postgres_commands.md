@@ -36,15 +36,18 @@ Run the first command until PostgreSQL reports it is accepting connections.
 ```bash
 podman exec eadp-postgres-db pg_isready -h 127.0.0.1 -U eadp_pilot -d eadp_pilot
 
-cat postgres/01_schema.sql postgres/02_seed.sql | \
+cat postgres/01_schema.sql postgres/02_seed.sql postgres/03_access.sql | \
   podman exec -i eadp-postgres-db psql -X -v ON_ERROR_STOP=1 \
     --single-transaction -U eadp_pilot -d eadp_pilot -f -
 
 podman exec eadp-postgres-db psql -U eadp_pilot -d eadp_pilot \
   -c 'SELECT company_id, count(*) FROM public.invoices GROUP BY company_id ORDER BY company_id;'
+
+podman exec eadp-postgres-db psql -U eadp_pilot -d eadp_pilot \
+  -c 'SELECT subject, company_id FROM public.user_company_access ORDER BY subject;'
 ```
 
-Expect two invoices each for company `42` (Acme) and company `43` (Globex).
+Expect two invoices each for company `42` (Acme) and company `43` (Globex), plus the grants `user_acme → 42` and `user_globex → 43`.
 
 ## Start the existing pod
 

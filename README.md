@@ -24,31 +24,51 @@ cd eadp-pilot
 
 When Git asks for credentials, use your GitHub username and a token with read access to the private repo. [Oracle Linux Python setup](https://docs.oracle.com/en/operating-systems/oracle-linux/9/python/python-InstallingPython.html)
 
-### 3. Set up PostgreSQL
+### 3. Create and seed PostgreSQL
 
-Follow [the PostgreSQL commands](postgres/postgres_commands.md) to create the pod, load the sample data, and verify that Acme and Globex each have two invoices.
+Follow [the PostgreSQL commands](postgres/postgres_commands.md) to create the pod, load the sample invoices, and create two access records. `user_acme` can read Acme invoices and `user_globex` can read Globex invoices.
 
-### 4. Start and test the REST API
+### 4. Install Ollama and download the model
+
+Run [the Ollama install commands](agent/README.md#install-and-start-ollama) on the same VM.
+
+### 5. Start the API with pilot authentication
 
 From the repository root, run:
 
 ```bash
 python3.11 -m venv .venv-api
 .venv-api/bin/python -m pip install -r data-api/requirements.txt
+
+mkdir -p "$HOME/.local/share/eadp-pilot"
+export EADP_AUTH_KEY_FILE="$HOME/.local/share/eadp-pilot/ask-signing-key"
+if [ ! -s "$EADP_AUTH_KEY_FILE" ]; then
+  (umask 077; python3.11 -c 'import secrets; print(secrets.token_hex(32))' > "$EADP_AUTH_KEY_FILE")
+fi
+
 .venv-api/bin/python -m uvicorn app:app --app-dir data-api --host 127.0.0.1 --port 18080
 ```
 
-Keep that terminal open. Open a second SSH session to the same VM and run:
+### 6. Send the same question as both users
+
+Keep the API terminal open. In a second SSH session to the same VM, run:
 
 ```bash
 cd ~/eadp-pilot
-curl -fsS 'http://127.0.0.1:18080/invoices?company_id=42'
+export EADP_AUTH_KEY_FILE="$HOME/.local/share/eadp-pilot/ask-signing-key"
+
+for pilot_user in user_acme user_globex; do
+  printf '\n%s\n' "$pilot_user"
+  token=$(.venv-api/bin/python data-api/pilot_auth.py "$pilot_user") || break
+  printf 'Authorization: Bearer %s\n' "$token" |
+    curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:18080/ask \
+      -H @- -H 'Content-Type: application/json' \
+      --data '{"question":"What is the status of invoice 903?","label":"invoice_status_lookup"}'
+done
+unset token
 ```
 
-Expect invoice IDs `903` and `904`.
+- `user_acme` gets **HTTP 200** and `Invoice ACME-903 has status on_hold.`
+- `user_globex` gets **HTTP 404**. The API uses the same response for invoices outside the user's scope and for missing invoices.
 
-### 5. Install Ollama and test the agent and tools
-
-In the second session, follow [the agent setup](agent/README.md). The [invoice test](agent/README.md#ask-about-an-invoice) was run on an OCI VM and returned the status of invoice 903 from PostgreSQL.
-
-The test uses Ollama and runs tool calls through Bash with manual approval. Native tool dispatch, GIAC integration, and per-user access are pending. See the [EADP flow](SPEC.md).
+The HTTP pilot uses Ollama to choose the invoice lookup. The API reads within the user's company scope and formats the result. For the separate interactive mini-SWE-agent demo, see the [agent guide](agent/README.md).

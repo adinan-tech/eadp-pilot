@@ -31,9 +31,20 @@ python3.11 -m venv .venv-agent
 
 When prompted, enter `Run printf 'EADP_AGENT_OK\n' and tell me what it prints.` Check the proposed command before approving it. Expect `EADP_AGENT_OK`, then exit the agent with Ctrl+C.
 
+## Start the data API for the interactive demo
+
+Run the interactive demo with the sample PostgreSQL database running. If the authenticated API is already running on port 18080, stop it first. From the repository root, run:
+
+```bash
+env -u EADP_AUTH_KEY_FILE .venv-api/bin/python -m uvicorn app:app \
+  --app-dir data-api --host 127.0.0.1 --port 18080
+```
+
+This loopback instance serves the sample data for the CLI demo. Open another terminal to continue.
+
 ## Ask about an invoice
 
-Keep the [pilot API](../README.md#4-start-and-test-the-rest-api) running. Exit the previous agent session and run this block from the repository root.
+Keep the [pilot API](#start-the-data-api-for-the-interactive-demo) running. Exit the previous agent session and run this block from the repository root.
 
 ```bash
 export PYTHONPATH="$PWD/agent"
@@ -71,7 +82,7 @@ At `What do you want to do?`, enter:
 
 ## Test the REST tools directly
 
-Keep the [pilot API](../README.md#4-start-and-test-the-rest-api) running. Run:
+Keep the [pilot API](#start-the-data-api-for-the-interactive-demo) running. Run:
 
 ```bash
 PYTHONPATH=agent .venv-agent/bin/python - <<'PY'
@@ -87,4 +98,6 @@ PY
 
 [`data_api_tools.py`](data_api_tools.py) provides the tool names, descriptions, argument schemas, and REST calls. The default API URL is `http://127.0.0.1:18080`. Set `EADP_DATA_API_URL` before running the tools to use another address.
 
-Native tool dispatch and the GIAC connection are pending.
+## Ask over HTTP
+
+Follow the [VM setup in the main README](../README.md#run-locally-on-linux) for the signed-token HTTP pilot.
