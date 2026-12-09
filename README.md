@@ -1,6 +1,6 @@
 # EADP Pilot
 
-Phase 1 connects mini-SWE-agent to GIAC and a PostgreSQL sample data source. The first milestone is an agent answer based on invoice data. The next is enforcing the requesting user's access permissions.
+The HTTP pilot uses Ollama to plan and answer invoice questions. A separate data API reads from PostgreSQL and enforces per-user access. GIAC integration is a later milestone.
 
 ## Run locally on Linux
 
@@ -10,7 +10,7 @@ On a VM where the HTTP pilot already ran, stop the old API, run `git pull --ff-o
 
 ### 1. Connect to the VM
 
-In OCI, create an Oracle Linux 9 VM with your SSH public key and outbound internet access. From your machine, connect over SSH.
+Use an Oracle Linux 9 VM with your SSH public key, outbound internet access, and sudo access. From your machine, connect over SSH.
 
 ```bash
 ssh -i ~/.ssh/id_ed25519 opc@VM_IP
@@ -41,8 +41,8 @@ curl -fsSL https://ollama.com/install.sh -o "$ollama_installer" &&
   sh "$ollama_installer"
 rm -f -- "$ollama_installer"
 sudo systemctl enable --now ollama
-curl -fsS http://127.0.0.1:11434/api/tags
-ollama pull qwen3:4b-instruct
+timeout 60s bash -c 'until curl -fsS http://127.0.0.1:11434/api/tags >/dev/null 2>&1; do sleep 1; done' &&
+  ollama pull qwen3:4b-instruct
 ```
 
 [Ollama Linux installation guide](https://docs.ollama.com/linux)

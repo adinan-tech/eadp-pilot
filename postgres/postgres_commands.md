@@ -31,17 +31,19 @@ podman run -d --name eadp-postgres-db --pod eadp-postgres \
 
 ## Load and check the sample data
 
-Run the first command until PostgreSQL reports it is accepting connections.
+This block waits up to 60 seconds for PostgreSQL, then loads and checks the data.
 
 ```bash
-podman exec eadp-postgres-db pg_isready -h 127.0.0.1 -U eadp_pilot -d eadp_pilot
-
-cat postgres/01_schema.sql postgres/02_seed.sql postgres/03_access.sql | \
+timeout 60s bash -c '
+  until podman exec eadp-postgres-db pg_isready -h 127.0.0.1 -U eadp_pilot -d eadp_pilot; do
+    sleep 1
+  done
+' &&
+  cat postgres/01_schema.sql postgres/02_seed.sql postgres/03_access.sql |
   podman exec -i eadp-postgres-db psql -X -v ON_ERROR_STOP=1 \
-    --single-transaction -U eadp_pilot -d eadp_pilot -f -
-
-podman exec eadp-postgres-db psql -U eadp_pilot -d eadp_pilot \
-  -c 'SELECT company_id, count(*) FROM public.invoices GROUP BY company_id ORDER BY company_id;'
+    --single-transaction -U eadp_pilot -d eadp_pilot -f - &&
+  podman exec eadp-postgres-db psql -U eadp_pilot -d eadp_pilot \
+    -c 'SELECT company_id, count(*) FROM public.invoices GROUP BY company_id ORDER BY company_id;'
 ```
 
 Expect two invoices each for company `42` (Acme) and company `43` (Globex).
