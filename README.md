@@ -88,6 +88,8 @@ Keep both services running. The agent accepts `POST /ask` on port 18081 and call
 
 In a third SSH session to the same VM, simulate a request from the Acme supplier page. The signed pilot token carries the user and supplier workspace (`42` for Acme). The JSON body carries the question and action label.
 
+Keep `--company-id 42` when generating both tokens. Both users are asking about the same Acme invoice. If both requests return HTTP 422 with “Select a supplier before asking about its invoices,” generate the tokens again with `--company-id 42` and rerun the loop below.
+
 ```bash
 cd ~/eadp-pilot
 export EADP_AUTH_KEY_FILE="$HOME/.local/share/eadp-pilot/ask-signing-key"
