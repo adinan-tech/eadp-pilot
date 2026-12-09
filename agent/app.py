@@ -2,9 +2,9 @@ from typing import Annotated, Literal
 
 import requests
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, StringConstraints, TypeAdapter, ValidationError
 
-from agent.data_api_tools import MAX_ID, list_invoices
+from agent.data_api_tools import list_invoices
 from agent.ollama_invoice import answer_with_invoice, plan_invoice_lookup
 from pilot_auth import PilotCaller
 
@@ -17,7 +17,6 @@ class AskRequest(BaseModel):
 
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
     label: Literal["invoice_status_lookup"]
-    company_id: Annotated[int, Field(strict=True, gt=0, le=MAX_ID)] | None = None
 
 
 class InvoiceEvidence(BaseModel):
@@ -42,11 +41,9 @@ class AskResponse(BaseModel):
 def ask(request: AskRequest, caller: PilotCaller) -> AskResponse:
     if caller is None:
         raise HTTPException(503, "Configure EADP_AUTH_KEY_FILE to enable /ask")
-    company_id = request.company_id
-    if company_id is None or caller.workspace_company_id is None:
+    company_id = caller.workspace_company_id
+    if company_id is None:
         raise HTTPException(422, "Select a supplier before asking about its invoices")
-    if company_id != caller.workspace_company_id:
-        raise HTTPException(403, "The requested company does not match the verified supplier workspace")
 
     messages = [
         {

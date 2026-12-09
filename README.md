@@ -86,7 +86,7 @@ Keep both services running. The agent accepts `POST /ask` on port 18081 and call
 
 ### 7. Send the same question as both users
 
-In a third SSH session to the same VM, simulate a request from the Acme supplier page. The JSON body carries `company_id: 42`. The pilot token includes the same company ID as a signed workspace claim.
+In a third SSH session to the same VM, simulate a request from the Acme supplier page. The signed pilot token carries the user and supplier workspace (`42` for Acme). The JSON body carries the question and action label.
 
 ```bash
 cd ~/eadp-pilot
@@ -98,7 +98,7 @@ for pilot_user in user_acme user_globex; do
   printf 'Authorization: Bearer %s\n' "$token" |
     curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:18081/ask \
       -H @- -H 'Content-Type: application/json' \
-      --data '{"question":"What is the status of invoice 903?","label":"invoice_status_lookup","company_id":42}'
+      --data '{"question":"What is the status of invoice 903?","label":"invoice_status_lookup"}'
 done
 unset token
 ```
@@ -106,8 +106,8 @@ unset token
 - `user_acme` gets **HTTP 200**, `status: "on_hold"`, and an answer from Ollama.
 - `user_globex` gets **HTTP 404**. The API uses the same response for invoices outside the user's scope and for missing invoices.
 
-The agent verifies that the request matches the signed workspace before calling Ollama. It then uses the existing `GET /invoices?company_id=42` endpoint with the user's token. The API applies its existing access rules. The agent gives Ollama the matching invoice status for the final answer.
+The agent validates the token and reads the signed supplier workspace before calling Ollama. It then calls the existing `GET /invoices?company_id=42` endpoint with the user's token. The API applies its existing access rules. The agent gives Ollama the matching invoice status for the final answer.
 
-On a generic page, the app asks the user to select a supplier and establishes that workspace before it sends the request again. In the pilot, an absent workspace returns **HTTP 422** and a company that differs from the signed workspace returns **HTTP 403**. Both cases stop before model or data calls. The signed claim is how the pilot simulates trusted app context. The source API still decides whether the user can read that company's invoices.
+On a generic page, the app asks the user to select a supplier and establishes the workspace before sending a request. A pilot token without a supplier workspace returns **HTTP 422** with “Select a supplier before asking about its invoices.” The agent stops before calling the model or the data API.
 
 For the optional terminal demo, see the [interactive agent guide](agent/README.md).

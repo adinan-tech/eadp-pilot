@@ -12,6 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 ISSUER = "eadp-pilot"
 AUDIENCE = "eadp-pilot-api"
+MAX_COMPANY_ID = 2**63 - 1
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -55,7 +56,7 @@ def authenticate(
                 options={"require": ["iss", "aud", "sub", "exp"]},
             )
             company_id = claims.get("workspace_company_id")
-            if company_id is not None and (type(company_id) is not int or company_id < 1):
+            if company_id is not None and (type(company_id) is not int or not 1 <= company_id <= MAX_COMPANY_ID):
                 raise jwt.InvalidTokenError("Invalid workspace company ID")
             if claims["sub"].strip():
                 return VerifiedCaller(claims["sub"], credentials.credentials, company_id)
@@ -80,8 +81,8 @@ if __name__ == "__main__":
     parser.add_argument("subject", choices=["user_acme", "user_globex"])
     parser.add_argument("--company-id", type=int, help="Company ID from the selected supplier workspace")
     args = parser.parse_args()
-    if args.company_id is not None and args.company_id < 1:
-        parser.error("--company-id must be positive")
+    if args.company_id is not None and not 1 <= args.company_id <= MAX_COMPANY_ID:
+        parser.error(f"--company-id must be between 1 and {MAX_COMPANY_ID}")
     now = datetime.now(timezone.utc)
     claims = {"iss": ISSUER, "aud": AUDIENCE, "sub": args.subject, "iat": now, "exp": now + timedelta(hours=1)}
     if args.company_id is not None:
