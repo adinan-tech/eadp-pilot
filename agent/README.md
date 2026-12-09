@@ -36,6 +36,8 @@ When prompted, enter `Run printf 'EADP_AGENT_OK\n' and tell me what it prints.` 
 Run the interactive demo with the sample PostgreSQL database running. If the authenticated API is already running on port 18080, stop it first. From the repository root, run:
 
 ```bash
+python3.11 -m venv .venv-api
+.venv-api/bin/python -m pip install -r data-api/requirements.txt
 env -u EADP_AUTH_KEY_FILE .venv-api/bin/python -m uvicorn app:app \
   --app-dir data-api --host 127.0.0.1 --port 18080
 ```
