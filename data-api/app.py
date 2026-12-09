@@ -1,17 +1,15 @@
 import os
 from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException
 from psycopg.rows import DictRow, dict_row
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, Field
 
-from invoice_planning import plan_invoice_lookup
 from pilot_auth import PilotIdentity
 
 
@@ -38,21 +36,7 @@ class Invoice(BaseModel):
     issued_on: date
 
 
-class AskRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
-    label: Literal["invoice_status_lookup"]
-
-
-class AskResponse(BaseModel):
-    answer: str
-    invoice_id: int
-    status: str
-
-
-@contextmanager
-def open_connection() -> Iterator[psycopg.Connection[DictRow]]:
+def get_connection() -> Iterator[psycopg.Connection[DictRow]]:
     password_file = Path(os.environ.get(
         "PGPASSWORD_FILE", str(Path.home() / ".local/share/eadp-pilot/postgres/password")
     ))
@@ -71,11 +55,6 @@ def open_connection() -> Iterator[psycopg.Connection[DictRow]]:
         raise HTTPException(503, "PostgreSQL is unavailable") from exc
 
     with connection:
-        yield connection
-
-
-def get_connection() -> Iterator[psycopg.Connection[DictRow]]:
-    with open_connection() as connection:
         yield connection
 
 
@@ -120,10 +99,6 @@ def list_invoices(subject: PilotIdentity, db: Database, company_id: RecordId | N
 
 @app.get("/invoices/{invoice_id}", response_model=Invoice)
 def get_invoice(invoice_id: RecordId, subject: PilotIdentity, db: Database) -> DictRow:
-    return read_invoice(invoice_id, subject, db)
-
-
-def read_invoice(invoice_id: int, subject: str | None, db: psycopg.Connection[DictRow]) -> DictRow:
     scope, params = company_scope("company_id", subject)
     invoice = db.execute(
         f"{INVOICE_SELECT} WHERE id = %s AND {scope}", (invoice_id, *params)
@@ -131,19 +106,3 @@ def read_invoice(invoice_id: int, subject: str | None, db: psycopg.Connection[Di
     if invoice is None:
         raise HTTPException(404, "Invoice not found")
     return invoice
-
-
-@app.post("/ask", response_model=AskResponse)
-def ask(request: AskRequest, subject: PilotIdentity) -> AskResponse:
-    if subject is None:
-        raise HTTPException(503, "Configure EADP_AUTH_KEY_FILE to enable /ask")
-
-    invoice_id = plan_invoice_lookup(request.question)
-    with open_connection() as db:
-        invoice = read_invoice(invoice_id, subject, db)
-
-    return AskResponse(
-        answer=f"Invoice {invoice['invoice_number']} has status {invoice['status']}.",
-        invoice_id=invoice_id,
-        status=invoice["status"],
-    )

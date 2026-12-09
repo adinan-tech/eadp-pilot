@@ -4,7 +4,9 @@ Phase 1 connects mini-SWE-agent to GIAC and a PostgreSQL sample data source. The
 
 ## Run locally on Linux
 
-Follow steps 1–6 in order to set up the authenticated HTTP pilot and test both users. The interactive mini-SWE-agent demo is optional.
+Follow steps 1–7 in order to set up the authenticated HTTP pilot and test both users. The interactive mini-SWE-agent demo is optional.
+
+On a VM where the HTTP pilot already ran, stop the old API, run `git pull --ff-only` from `~/eadp-pilot`, and resume at [Start the authenticated invoice API](#start-the-authenticated-invoice-api). Keep your existing PostgreSQL data, model, virtual environment, and signing key.
 
 ### 1. Connect to the VM
 
@@ -45,7 +47,7 @@ ollama pull qwen3:4b-instruct
 
 [Ollama Linux installation guide](https://docs.ollama.com/linux)
 
-### 5. Start the API with pilot authentication
+### 5. Start the invoice data API
 
 In the first SSH session, prepare the API environment and signing key once:
 
@@ -60,9 +62,9 @@ if [ ! -s "$EADP_AUTH_KEY_FILE" ]; then
 fi
 ```
 
-#### Start the authenticated API
+#### Start the authenticated invoice API
 
-Run this block whenever you need to start the HTTP pilot again. Keep this terminal open while the API runs.
+Keep this terminal open while the API runs.
 
 ```bash
 cd ~/eadp-pilot
@@ -70,9 +72,21 @@ export EADP_AUTH_KEY_FILE="$HOME/.local/share/eadp-pilot/ask-signing-key"
 .venv-api/bin/python -m uvicorn app:app --app-dir data-api --host 127.0.0.1 --port 18080
 ```
 
-### 6. Send the same question as both users
+### 6. Start the HTTP agent
 
-Keep the API terminal open. In a second SSH session to the same VM, run:
+In a second SSH session to the same VM, run:
+
+```bash
+cd ~/eadp-pilot
+export EADP_AUTH_KEY_FILE="$HOME/.local/share/eadp-pilot/ask-signing-key"
+.venv-api/bin/python -m uvicorn agent.app:app --host 127.0.0.1 --port 18081
+```
+
+Keep both services running. The agent accepts `POST /ask` on port 18081 and calls the invoice API on port 18080. To choose another installed model, set `EADP_OLLAMA_MODEL` before starting the agent.
+
+### 7. Send the same question as both users
+
+In a third SSH session to the same VM, run:
 
 ```bash
 cd ~/eadp-pilot
@@ -80,16 +94,16 @@ export EADP_AUTH_KEY_FILE="$HOME/.local/share/eadp-pilot/ask-signing-key"
 
 for pilot_user in user_acme user_globex; do
   printf '\n%s\n' "$pilot_user"
-  token=$(.venv-api/bin/python data-api/pilot_auth.py "$pilot_user") || break
+  token=$(.venv-api/bin/python -m pilot_auth "$pilot_user") || break
   printf 'Authorization: Bearer %s\n' "$token" |
-    curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:18080/ask \
+    curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:18081/ask \
       -H @- -H 'Content-Type: application/json' \
       --data '{"question":"What is the status of invoice 903?","label":"invoice_status_lookup"}'
 done
 unset token
 ```
 
-- `user_acme` gets **HTTP 200** and `Invoice ACME-903 has status on_hold.`
+- `user_acme` gets **HTTP 200**, `status: "on_hold"`, and an answer from Ollama.
 - `user_globex` gets **HTTP 404**. The API uses the same response for invoices outside the user's scope and for missing invoices.
 
-The HTTP pilot uses Ollama to choose the invoice lookup. The API reads within the user's company scope and formats the result. For an optional terminal demo after step 6, see the [interactive agent guide](agent/README.md).
+The agent asks Ollama to choose a tool, calls the invoice API with the user's token, and sends the approved invoice status back to Ollama for a final answer. For the optional terminal demo, see the [interactive agent guide](agent/README.md).

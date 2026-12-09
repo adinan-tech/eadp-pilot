@@ -1,17 +1,24 @@
 import argparse
 import os
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 
 ISSUER = "eadp-pilot"
 AUDIENCE = "eadp-pilot-api"
 bearer = HTTPBearer(auto_error=False)
+
+
+@dataclass(frozen=True)
+class VerifiedCaller:
+    subject: str
+    token: str = field(repr=False)
 
 
 def signing_key(path: str) -> bytes:
@@ -21,12 +28,14 @@ def signing_key(path: str) -> bytes:
     return key
 
 
-def require_identity(
+def authenticate(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-) -> str | None:
+) -> VerifiedCaller | None:
     key_file = os.environ.get("EADP_AUTH_KEY_FILE")
     if key_file is None:
-        # The original loopback-only demo can still serve its sample REST reads.
+        if "authorization" in request.headers:
+            raise HTTPException(503, "Pilot authentication is unavailable")
         return None
 
     try:
@@ -45,11 +54,18 @@ def require_identity(
                 options={"require": ["iss", "aud", "sub", "exp"]},
             )
             if claims["sub"].strip():
-                return claims["sub"]
+                return VerifiedCaller(claims["sub"], credentials.credentials)
         except (jwt.InvalidTokenError, TypeError):
             pass
 
     raise HTTPException(401, "A valid user token is required", headers={"WWW-Authenticate": "Bearer"})
+
+
+PilotCaller = Annotated[VerifiedCaller | None, Depends(authenticate)]
+
+
+def require_identity(caller: PilotCaller) -> str | None:
+    return caller.subject if caller is not None else None
 
 
 PilotIdentity = Annotated[str | None, Depends(require_identity)]

@@ -1,10 +1,10 @@
 # Interactive mini-SWE-agent demo
 
-This optional terminal demo starts after step 6 of the [main README](../README.md#run-locally-on-linux). Reuse PostgreSQL, Ollama, the downloaded model, and `.venv-api` from that setup. Run the commands below from the repository root.
+This optional terminal demo starts after step 7 of the [main README](../README.md#run-locally-on-linux). Reuse PostgreSQL, Ollama, the downloaded model, and `.venv-api` from that setup. Stop the HTTP agent on port 18081 with Ctrl+C in the second SSH session before continuing.
 
 ## 1. Install and test mini-SWE-agent
 
-Use the second SSH session from the HTTP pilot. If you open a new session, the first command takes you back to the repo.
+Use the third SSH session from the HTTP pilot. If you open a new session, the first command takes you back to the repo.
 
 ```bash
 cd ~/eadp-pilot
@@ -34,7 +34,7 @@ Keep this API running while you try the interactive demo.
 
 ## 3. Ask about an invoice
 
-Return to the second SSH session and run:
+Return to the terminal where you installed mini-SWE-agent and run:
 
 ```bash
 cd ~/eadp-pilot
@@ -89,4 +89,4 @@ PY
 
 [`data_api_tools.py`](data_api_tools.py) provides the tool names, descriptions, argument schemas, and REST calls. The default API URL is `http://127.0.0.1:18080`. Set `EADP_DATA_API_URL` before running the tools to use another address.
 
-To return to the authenticated HTTP pilot, stop the demo API with Ctrl+C in the first terminal. Then run [Start the authenticated API](../README.md#start-the-authenticated-api) and [repeat the two-user test](../README.md#6-send-the-same-question-as-both-users).
+To return to the authenticated HTTP pilot, stop the demo API with Ctrl+C in the first terminal. Then [start the authenticated invoice API](../README.md#start-the-authenticated-invoice-api), [start the HTTP agent](../README.md#6-start-the-http-agent), and [repeat the two-user test](../README.md#7-send-the-same-question-as-both-users).

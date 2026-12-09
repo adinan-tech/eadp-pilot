@@ -8,9 +8,12 @@ API_BASE_URL = os.getenv("EADP_DATA_API_URL", "http://127.0.0.1:18080").rstrip("
 MAX_ID = 2**63 - 1
 
 
-def _get(path: str, *, params: dict[str, int] | None = None) -> Any:
-    response = requests.get(f"{API_BASE_URL}{path}", params=params, timeout=5)
+def _get(path: str, *, params: dict[str, int] | None = None, token: str | None = None) -> Any:
+    headers = {"Authorization": f"Bearer {token}"} if token is not None else None
+    response = requests.get(f"{API_BASE_URL}{path}", params=params, headers=headers, timeout=5, allow_redirects=False)
     response.raise_for_status()
+    if response.status_code != 200:
+        raise requests.HTTPError("Unexpected data API response", response=response)
     return response.json()
 
 
@@ -26,8 +29,8 @@ def list_invoices(company_id: int) -> list[dict[str, Any]]:
     return _get("/invoices", params={"company_id": company_id})
 
 
-def get_invoice(invoice_id: int) -> dict[str, Any]:
-    return _get(f"/invoices/{invoice_id}")
+def get_invoice(invoice_id: int, *, token: str | None = None) -> dict[str, Any]:
+    return _get(f"/invoices/{invoice_id}", token=token)
 
 
 _TOOLS = {
