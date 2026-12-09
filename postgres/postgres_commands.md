@@ -42,12 +42,21 @@ cat postgres/01_schema.sql postgres/02_seed.sql postgres/03_access.sql | \
 
 podman exec eadp-postgres-db psql -U eadp_pilot -d eadp_pilot \
   -c 'SELECT company_id, count(*) FROM public.invoices GROUP BY company_id ORDER BY company_id;'
-
-podman exec eadp-postgres-db psql -U eadp_pilot -d eadp_pilot \
-  -c 'SELECT subject, company_id FROM public.user_company_access ORDER BY subject;'
 ```
 
-Expect two invoices each for company `42` (Acme) and company `43` (Globex), plus the grants `user_acme → 42` and `user_globex → 43`.
+Expect two invoices each for company `42` (Acme) and company `43` (Globex).
+
+## Inspect user access
+
+```bash
+podman exec eadp-postgres-db psql -U eadp_pilot -d eadp_pilot \
+  -c 'SELECT access.subject AS pilot_user, company.id AS company_id, company.name AS company
+      FROM public.user_company_access AS access
+      JOIN public.companies AS company ON company.id = access.company_id
+      ORDER BY access.subject, company.id;'
+```
+
+Expect `user_acme → 42 (Acme)` and `user_globex → 43 (Globex)`.
 
 ## Start the existing pod
 
